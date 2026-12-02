@@ -1,185 +1,160 @@
-# 🚁 Drone Security Analyst System
+# Drone Security Analyst Agent
 
-**Author:** Sujal Sahu (`ssahu10@gitam.in`)
+**Author:** Sujal Sahu (`ssahu10@gitam.in`)  
+**Stack:** FastAPI · LangGraph · OpenAI `gpt-4o-mini` · ChromaDB · React 18 · Tailwind CSS
 
-Real-time drone security analysis powered by AI. Detects threats through telemetry analysis and vision understanding using GPT-4o-mini and LangGraph reasoning.
-
-![Drone Security](https://img.shields.io/badge/AI-Powered-blue?style=flat-square)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=black)
+An autonomous **Drone Security Analyst Agent** built for continuous property monitoring from a docked drone. The system ingests synchronized drone telemetry and simulated VLM video frame descriptions, reasons across session history using a LangGraph workflow, raises real-time security and safety alerts, indexes every frame in a vector store for semantic search, and exposes an interactive Command Center dashboard with one-sentence patrol summaries and follow-up Q&A.
 
 ---
 
-## 🎯 Key Features
+## Feature Specification
 
-- ✅ Real-time threat detection with AI reasoning
-- ✅ Live telemetry dashboard (altitude, battery, GPS)
-- ✅ Vision analysis with natural language descriptions
-- ✅ Smart alerts for suspicious activity
-- ✅ Semantic search on historical footage
-- ✅ LangGraph agentic workflows
-- ✅ REST API with clean endpoints
-- ✅ Cyberpunk-themed responsive UI
+### Value to a Property Owner
+A docked security drone patrols fixed property zones (Main Gate, Garage, Perimeter Fence, Front Desk, Side Gate) 24/7. Rather than requiring manual video review, this agent acts as an always-on analyst that:
+1. **Converts raw telemetry + vision feeds into structured logs** (e.g., *"Blue Ford F150 truck spotted entering near the Garage"*).
+2. **Maintains cross-frame session memory** to detect recurring patterns (e.g., flagging when the same vehicle enters multiple times).
+3. **Raises immediate security and safety alerts** based on configurable rules (after-hours loitering, unauthorized gate tampering, or drone altitude dropping below `5.0 m`).
+4. **Enables natural-language investigation** via frame-by-frame semantic search, one-sentence patrol summaries, and follow-up Q&A.
 
 ---
 
-## 🏗️ System Architecture
+## System Architecture
 
 ```mermaid
-graph TD
-    A[Drone Simulator] -->|Telemetry JSON| B(FastAPI Backend)
-    A -->|Frame Descriptions| B
-    B --> C{LangGraph Agent}
-    C -->|Reasoning| D[OpenAI GPT-4o-mini]
-    D -->|Analysis| E{Decision Node}
-    E -->|Alert triggered| F[Real-time Threat Log]
-    E -->|Index Frame| G[(ChromaDB Vector Store)]
-    G -->|Search Query| H[ReactJS Dashboard]
-    F -->|Visual Feedback| H
+flowchart TD
+    A["Drone Simulator (Telemetry + VLM Frames)"] --> B["FastAPI Backend"]
+    B --> C["LangGraph Workflow"]
+    C --> D["Analyze Node (GPT-4o-mini + SessionMemory)"]
+    D -->|"Structured SecurityAssessment"| E["Index Node (ChromaDB Vector Store)"]
+    D -->|"Alert Triggered (WARNING / CRITICAL)"| F["Real-Time Threat & Safety Log"]
+    E -->|"Semantic Search & Timeline"| G["React Command Center Dashboard"]
+    F --> G
+    E -->|"RAG Context"| H["One-Sentence Summary & Follow-Up Q&A"]
+    H --> G
 ```
 
-**Workflow:**
-1. Drone simulator generates telemetry + frame descriptions
-2. LangGraph orchestrates reasoning pipeline
-3. GPT-4o-mini analyzes data for security threats
-4. Frames indexed in ChromaDB for semantic search
-5. Dashboard displays live alerts & historical search results
+### Pipeline Stages
+1. **Ingestion (`core/simulation.py`)**: `DroneSimulator` generates synchronized telemetry (`timestamp`, `altitude`, `position`, `zone`, `battery`, `speed_mps`, `heading`) and VLM frame descriptions (`frame_id`, `description`, `objects`, `zone`), with on-demand scenario injection (`normal`, `repeat_vehicle`, `midnight_loitering`, `delivery`, `perimeter_breach`, `low_altitude`).
+2. **Agentic Reasoning (`core/agent.py`)**: `DroneSecurityAgent` runs a two-node LangGraph state machine (`analyze` → `index`). It injects `SessionMemory` (cumulative object counts and recent events) into `gpt-4o-mini` using Pydantic structured output (`SecurityAssessment`), and includes a deterministic rule-based **Demo Fallback** when no `OPENAI_API_KEY` is configured.
+3. **Frame-by-Frame Indexing (`core/indexing.py`)**: `FrameIndexer` upserts each frame description and its telemetry/alert metadata into ChromaDB for semantic search (`"blue truck"`, `"loitering"`) and reverse-chronological filtering.
+4. **Dashboard & Investigation (`frontend/src/App.jsx`)**: Displays live telemetry KPIs, VLM HUD with recommended actions, scenario simulator buttons, one-sentence AI patrol summary, searchable frame index, alert log, and follow-up Q&A assistant.
 
 ---
 
-## 🚀 Quick Start
+## Alert Rules & Sample Outputs
+
+| Trigger | Rule | Severity |
+|---|---|---|
+| Suspicious activity | Loitering, unknown individuals, or gate tampering | `WARNING` / `CRITICAL` |
+| Unauthorized timing | Activity near gates between `22:00` and `05:00` | `WARNING` / `CRITICAL` |
+| Repeat vehicle sighting | Same vehicle (e.g., Blue Ford F150) spotted multiple times | `WARNING` |
+| Drone safety floor | Altitude `< 5.0 m` | `CRITICAL` |
+
+**Example Outputs:**
+- **Log:** `Observed at Garage (12:xx:xx): Blue Ford F150 truck spotted entering near the Garage.`
+- **Alert:** `ALERT: Suspicious human activity detected; After-hours activity detected at 00:00. Observed at Main Gate: Person in a dark hoodie loitering near the Main Gate.`
+- **Safety Alert:** `ALERT: Low drone altitude (3.4m < 5m safety threshold).`
+
+---
+
+## API Reference
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/` | `GET` | Service health check and active AI mode |
+| `/config/status` | `GET` | Current AI engine (`openai` or `demo_fallback`) and indexed frame count |
+| `/config/api-key` | `POST` | Configure `OPENAI_API_KEY` at runtime |
+| `/status` | `GET` | Simulated drone telemetry |
+| `/stream` | `GET` | Latest simulated VLM frame description |
+| `/process-tick` | `POST` | Run one LangGraph cycle (`?scenario=...` optional) |
+| `/search` | `GET` | Semantic search over indexed frames (`?query=blue truck&limit=5`) |
+| `/frames` | `GET` | List indexed frames (`?limit=30&alert_only=false&zone=...`) |
+| `/summary` | `GET` | One-sentence AI summary of the patrol session |
+| `/ask` | `POST` | Follow-up Q&A over indexed frames (`{"question": "..."}`) |
+
+---
+
+## Quick Start
 
 ### Prerequisites
-- Python 3.10+ | Node.js 18+ | OpenAI API Key
+- Python 3.10+
+- Node.js 18+
+- OpenAI API Key (optional — runs in Demo Fallback mode without a key)
 
-### Setup in 3 Steps
+### One-Click Launch (Windows)
+1. Copy `backend/.env.example` to `backend/.env` and set your `OPENAI_API_KEY`.
+2. Double-click `start.bat` (or run `.\start.bat` in PowerShell) to start both servers and open `http://localhost:5173`.
 
-**1. Backend**
+### Manual Setup
+
+**Backend (`http://localhost:8000`)**
 ```bash
 cd backend
 python -m venv venv
-venv\Scripts\activate  # Windows
-# source venv/bin/activate  # macOS/Linux
+.\venv\Scripts\activate          # Windows (macOS/Linux: source venv/bin/activate)
 pip install -r requirements.txt
-echo OPENAI_API_KEY=sk-your-key-here > .env
+copy .env.example .env            # Add your OPENAI_API_KEY
 uvicorn main:app --reload
 ```
-→ Runs on `http://localhost:8000`
 
-**2. Frontend**
+**Frontend (`http://localhost:5173`)**
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-→ Runs on `http://localhost:5173`
-
-**3. Open Dashboard**
-Navigate to **http://localhost:5173** and watch live data stream in!
 
 ---
 
-## 📡 API Endpoints
+## Testing
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/status` | GET | Current drone telemetry (altitude, battery, GPS) |
-| `/stream` | GET | Latest VLM video frame description |
-| `/process-tick` | POST | Run one AI analysis cycle (threat detection + indexing) |
-| `/search?query=...` | GET | Search historical frames (e.g., `?query=blue truck`) |
-| `/` | GET | Health check |
+Automated unit tests in `backend/tests/test_drone_analyst.py` verify core agent and indexing behaviour:
+- Repeat truck logging, session count tracking, and semantic search
+- Midnight loitering alert generation
+- Low-altitude (`< 5.0 m`) safety alert enforcement
+- One-sentence patrol summary and follow-up Q&A
 
-**Example API calls:**
+Run the test suite:
 ```bash
-curl http://localhost:8000/status
-curl -X POST http://localhost:8000/process-tick
-curl "http://localhost:8000/search?query=blue%20truck"
+cd backend
+.\venv\Scripts\python.exe -m pytest -v
 ```
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
-```
-Drone-Simulation-System/
+```text
+Drone-Security-Analyst/
 ├── backend/
-│   ├── main.py              # FastAPI application
-│   ├── requirements.txt      # Python dependencies
-│   ├── .env                 # Environment variables (create this)
-│   ├── chroma_db/           # Vector database storage
-│   └── core/
-│       ├── simulation.py     # DroneSimulator
-│       ├── agent.py         # LangGraph workflow
-│       └── indexing.py      # ChromaDB FrameIndexer
-│
+│   ├── core/
+│   │   ├── agent.py              # LangGraph workflow, SessionMemory, Q&A, summary
+│   │   ├── indexing.py           # ChromaDB FrameIndexer
+│   │   └── simulation.py         # Synchronized DroneSimulator & scenarios
+│   ├── tests/
+│   │   └── test_drone_analyst.py # Unit tests for alerts, indexing, and Q&A
+│   ├── main.py                   # FastAPI application
+│   ├── requirements.txt          # Python dependencies
+│   └── .env.example              # Environment variable template
 ├── frontend/
-│   ├── package.json         # Node dependencies
 │   ├── src/
-│   │   ├── App.jsx          # Main dashboard component
-│   │   ├── main.jsx         # React entry point
-│   │   └── index.css        # Styles
-│   └── vite.config.js       # Build config
-│
+│   │   ├── App.jsx               # Command Center dashboard
+│   │   └── index.css             # Tailwind styles
+│   └── package.json              # Node dependencies
+├── start.bat                     # Windows launcher for backend + frontend
 └── README.md
+```
 
 ---
 
-## 🔄 How Threat Detection Works
-
-1. **Data Generation** → Simulator produces telemetry + frame descriptions
-2. **LangGraph Orchestration** → Routes data through reasoning pipeline
-3. **AI Analysis** → GPT-4o-mini evaluates telemetry + vision for threats
-4. **Vector Indexing** → Frame stored in ChromaDB with embeddings
-5. **Real-time Alerts** → Suspicious activity triggers instant notifications
-6. **Semantic Search** → Query historical data with natural language
-
-**Alert Triggers:**
-- Suspicious activity (loitering, unknown vehicles)
-- Unauthorized timing (activities after 10 PM)
-- Safety concerns (altitude < 5 meters)
+## Scalability & Future Improvements
+- **Live Video & Telemetry Streams**: Replace `DroneSimulator` with WebSockets/RTSP ingestion and an edge VLM (e.g., Qwen2-VL / CLIP) for real-time frame captioning.
+- **Multi-Drone Fleet Support**: Partition ChromaDB collections or metadata by `drone_id` and `property_id` with a message broker (Kafka/Redis Streams) ahead of LangGraph workers.
+- **Persistent Audit Store**: Pair ChromaDB vector search with PostgreSQL/TimescaleDB for long-term telemetry and compliance retention.
 
 ---
 
-## 🛠️ Tech Stack
+## License
 
-**Backend:** FastAPI • LangChain • LangGraph • ChromaDB • OpenAI GPT-4o-mini • Uvicorn
-
-**Frontend:** React 18 • Vite • Tailwind CSS • Axios • Lucide Icons
-
----
-
-## 🐛 Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| `OPENAI_API_KEY not found` | Create `.env` file in backend with your API key |
-| `Connection refused on port 8000` | Ensure you're in backend directory and ran `uvicorn main:app --reload` |
-| `ModuleNotFoundError: No module named 'langchain'` | Activate venv and run `pip install -r requirements.txt` |
-| `Cannot find module 'axios'` | Run `npm install` in frontend directory |
-| `Blank dashboard or no data` | Check browser console. Verify both servers are running on 8000 & 5173 |
-
----
-
-## 🚀 Next Steps
-
-- Try searching: `"blue truck"`, `"loitering"`, `"person hoodie"`
-- Check alerts in the threat log
-- Explore the code in `backend/core/` to understand the LangGraph workflow
-
----
-
-## 📈 Future Enhancements
-
-- Real drone integration (DJI SDK)
-- Multi-drone support
-- WebSocket real-time streaming
-- PostgreSQL database persistence
-- Authentication & authorization
-- Mobile app
-
----
-
-## 📝 License & Ownership
-
-Copyright © 2026 **Sujal Sahu**.
-MIT License - Open source and free to use.
+Copyright © 2026 **Sujal Sahu**.  
+Licensed under the MIT License.
