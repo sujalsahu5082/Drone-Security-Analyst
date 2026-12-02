@@ -6,6 +6,5 @@ langchain-openai
 langgraph
 chromadb
 python-dotenv
-pandas
 pytest
 httpx
