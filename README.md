@@ -1,6 +1,8 @@
 # Drone Security Analyst Agent
 
-**Author:** Sujal Sahu (`ssahu10@gitam.in`)  
+**Author:** Sujal Sahu (`sujalsahu177@gmail.com`)  
+**Live Dashboard:** https://drone-security-analyst-1.onrender.com/  
+**Backend API Docs:** https://drone-security-analyst-a9bg.onrender.com/docs  
 **Stack:** FastAPI · LangGraph · OpenAI `gpt-4o-mini` · ChromaDB · React 18 · Tailwind CSS
 
 An autonomous **Drone Security Analyst Agent** built for continuous property monitoring from a docked drone. The system ingests synchronized drone telemetry and simulated VLM video frame descriptions, reasons across session history using a LangGraph workflow, raises real-time security and safety alerts, indexes every frame in a vector store for semantic search, and exposes an interactive Command Center dashboard with one-sentence patrol summaries and follow-up Q&A.
