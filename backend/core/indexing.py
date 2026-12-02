@@ -1,14 +1,52 @@
+import math
+import re
+import hashlib
 from typing import Optional
 import chromadb
-from chromadb.utils import embedding_functions
+from chromadb import EmbeddingFunction, Documents, Embeddings
+
+
+class LightweightEmbeddingFunction(EmbeddingFunction):
+    """Zero-dependency, low-memory word + trigram hash embedding for ChromaDB.
+
+    Avoids loading heavy ONNX/PyTorch models (~400MB+ RAM) so ChromaDB runs
+    reliably inside 512MB cloud containers (e.g., Render Free Tier).
+    """
+
+    DIM = 256
+
+    def __call__(self, input: Documents) -> Embeddings:
+        embeddings: Embeddings = []
+        for text in input:
+            vec = [0.0] * self.DIM
+            tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+            features = list(tokens)
+            for tok in tokens:
+                if len(tok) >= 3:
+                    features.extend(tok[i : i + 3] for i in range(len(tok) - 2))
+
+            for feat in features:
+                digest = hashlib.md5(feat.encode("utf-8")).digest()
+                idx = int.from_bytes(digest[:2], "big") % self.DIM
+                sign = 1.0 if (digest[2] & 1) == 0 else -1.0
+                vec[idx] += sign
+
+            norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+            embeddings.append([v / norm for v in vec])
+        return embeddings
 
 
 class FrameIndexer:
     """Frame-by-frame vector & metadata index backed by ChromaDB."""
 
-    def __init__(self, persist_path: str = "./chroma_db", collection_name: str = "drone_frames", in_memory: bool = False):
+    def __init__(
+        self,
+        persist_path: str = "./chroma_db",
+        collection_name: str = "drone_frames_v2",
+        in_memory: bool = False,
+    ):
         self.client = chromadb.EphemeralClient() if in_memory else chromadb.PersistentClient(path=persist_path)
-        self.embedding_fn = embedding_functions.DefaultEmbeddingFunction()
+        self.embedding_fn = LightweightEmbeddingFunction()
         self.collection = self.client.get_or_create_collection(
             name=collection_name,
             embedding_function=self.embedding_fn,

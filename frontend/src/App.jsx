@@ -255,7 +255,7 @@ function App() {
         ...prev,
         {
           role: 'assistant',
-          text: 'Failed to reach backend Q&A endpoint. Ensure FastAPI is running on port 8000.',
+          text: `Failed to reach backend Q&A endpoint (${API_BASE}). Wait a moment if the server is waking up and retry.`,
           sources: [],
         },
       ]);
