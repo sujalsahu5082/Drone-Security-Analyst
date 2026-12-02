@@ -26,7 +26,11 @@ import {
   Zap,
 } from 'lucide-react';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL ||
+  (typeof window !== 'undefined' && window.location.hostname.endsWith('onrender.com')
+    ? 'https://drone-security-analyst-a9bg.onrender.com'
+    : 'http://localhost:8000');
 
 const SCENARIOS = [
   { key: null, label: 'Auto Patrol', tone: 'neutral' },
@@ -85,7 +89,8 @@ function App() {
 
   const [isAutoPatrol, setIsAutoPatrol] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [backendOnline, setBackendOnline] = useState(true);
+  const [backendOnline, setBackendOnline] = useState(false);
+  const [wakingBackend, setWakingBackend] = useState(true);
   const [aiMode, setAiMode] = useState('demo_fallback');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -172,7 +177,33 @@ function App() {
   );
 
   useEffect(() => {
-    processTick();
+    let cancelled = false;
+
+    const wakeAndStart = async () => {
+      setWakingBackend(true);
+      while (!cancelled) {
+        try {
+          const res = await axios.get(`${API_BASE}/config/status`, { timeout: 65000 });
+          if (!cancelled) {
+            setAiMode(res.data.mode);
+            setBackendOnline(true);
+            setWakingBackend(false);
+            processTick();
+            return;
+          }
+        } catch {
+          if (!cancelled) {
+            setBackendOnline(false);
+            await new Promise((r) => setTimeout(r, 4000));
+          }
+        }
+      }
+    };
+
+    wakeAndStart();
+    return () => {
+      cancelled = true;
+    };
   }, [processTick]);
 
   useEffect(() => {
@@ -286,15 +317,21 @@ function App() {
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
                 backendOnline
                   ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                  : 'bg-red-500/10 text-red-300 border-red-500/30'
+                  : wakingBackend
+                    ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                    : 'bg-red-500/10 text-red-300 border-red-500/30'
               }`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  backendOnline ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'
+                  backendOnline
+                    ? 'bg-emerald-400 animate-pulse'
+                    : wakingBackend
+                      ? 'bg-amber-400 animate-pulse'
+                      : 'bg-red-400'
                 }`}
               />
-              {backendOnline ? 'Link Active' : 'API Offline'}
+              {backendOnline ? 'Link Active' : wakingBackend ? 'Waking Backend...' : 'API Offline'}
             </span>
 
             <button
